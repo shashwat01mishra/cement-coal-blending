@@ -6,9 +6,12 @@ Writes two files to data/processed/:
 - training_dataset.csv : those rows plus N_AUG synthetic three-way FSA blend rows
 
 Each row carries a ``split`` column. The last ``test_size`` fraction of days (by
-date) is the test period. Augmented rows are generated separately for each period,
-resampling operating-point values only from that period's base rows, so no test
-information reaches the training set.
+date) is the test period. The train period is further cut into N_TRAIN_BLOCKS
+contiguous time blocks (``block`` column, 0 = earliest; test rows get -1) for
+time-series cross-validation. Augmented rows are generated separately for every
+block and for the test period, resampling operating-point values only from that
+block's base rows, so no row borrows values from a later block or from the test
+period.
 
 Nothing here reads external data. Every distribution below is a round,
 illustrative choice, not a plant measurement.
@@ -34,8 +37,9 @@ N_AUG = 800             # synthetic three-way FSA blend rows
 SEED_BASE = 101
 SEED_QUALITY = 42
 SEED_TARGETS = 0
-SEED_AUG_TRAIN = 7
+SEED_AUG_TRAIN = 7      # block b of the train period uses SEED_AUG_TRAIN + 100*b
 SEED_AUG_TEST = 8
+N_TRAIN_BLOCKS = 5      # contiguous time blocks in the train period, used for time-series CV
 
 
 def generate_base_operational(n_days: int, seed: int) -> pd.DataFrame:
@@ -102,12 +106,15 @@ def build_base_dataset(n_days: int = N_DAYS) -> pd.DataFrame:
     return df
 
 
-def assign_time_split(df: pd.DataFrame, test_size: float) -> pd.DataFrame:
-    """Mark the last `test_size` fraction of days as the test period."""
+def assign_time_split(df: pd.DataFrame, test_size: float, n_blocks: int = N_TRAIN_BLOCKS) -> pd.DataFrame:
+    """Mark the last `test_size` fraction of days as test; cut the rest into time blocks."""
     df = df.sort_values("TAG").reset_index(drop=True)
     n_test = int(round(len(df) * test_size))
+    n_train = len(df) - n_test
     df["split"] = "train"
-    df.loc[len(df) - n_test:, "split"] = "test"
+    df.loc[n_train:, "split"] = "test"
+    df["block"] = -1
+    df.loc[: n_train - 1, "block"] = np.arange(n_train) * n_blocks // n_train
     return df
 
 
@@ -123,12 +130,18 @@ def run_pipeline() -> None:
     print(f"Saved synthetic base dataset: {base.shape}")
 
     n_aug_test = int(round(N_AUG * test_size))
-    aug_train = augment_with_fsa_blends(base[base.split == "train"], N_AUG - n_aug_test, SEED_AUG_TRAIN)
+    n_aug_train = N_AUG - n_aug_test
+    aug_parts = []
+    for b in range(N_TRAIN_BLOCKS):
+        n_b = n_aug_train // N_TRAIN_BLOCKS + (1 if b < n_aug_train % N_TRAIN_BLOCKS else 0)
+        part = augment_with_fsa_blends(base[base.block == b], n_b, SEED_AUG_TRAIN + 100 * b)
+        part["split"], part["block"] = "train", b
+        aug_parts.append(part)
     aug_test = augment_with_fsa_blends(base[base.split == "test"], n_aug_test, SEED_AUG_TEST)
-    aug_train["split"], aug_test["split"] = "train", "test"
+    aug_test["split"], aug_test["block"] = "test", -1
 
     base["_augmented"] = False
-    train = pd.concat([base, aug_train, aug_test], ignore_index=True)
+    train = pd.concat([base, *aug_parts, aug_test], ignore_index=True)
     train.to_csv(processed_dir / "training_dataset.csv", index=False)
     print(f"Saved synthetic training dataset: {train.shape} "
           f"(train={int((train.split == 'train').sum())}, test={int((train.split == 'test').sum())})")
