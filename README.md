@@ -35,7 +35,7 @@ How the data is generated:
    extrapolate to high-ash blends and would call a 100 % FSA blend feasible.
 
 Because the targets are a known formula plus noise, the models are recovering a
-response surface I wrote down, not learning how a real kiln behaves. The metrics below
+response surface we wrote down, not learning how a real kiln behaves. The metrics below
 measure how well that works on a held-out period. They are not evidence of predictive skill
 on a real plant.
 
@@ -58,7 +58,8 @@ for each day's coal quality: what blend uses the cheap fuel without breaking tho
   default) are added as a quadratic penalty. There are three objectives:
   - `maximize_fsa`: use as much FSA as the limits allow (the original brief)
   - `minimize_shc`: lowest predicted fuel consumption
-  - `minimize_cost`: lowest blend cost at configurable ₹/t prices
+  - `minimize_cost`: lowest blend cost at configurable ₹/t prices (see
+    [Fuel prices](#fuel-prices))
   
   It runs in two-way mode (US coal / petcoke) or three-way mode (adds FSA). A grid search
   is kept as a cross-check, and `tests/test_optimizer_correctness.py` checks that the two
@@ -66,27 +67,79 @@ for each day's coal quality: what blend uses the cheap fuel without breaking tho
 - **Evaluation split.** The last 20 % of synthetic days (2024-08-07 → 2024-12-30, 146 days)
   is the test period. Its 160 FSA rows are generated only from that period's operating
   values, so nothing from the test period reaches the training set.
+- **Hyperparameter tuning** (`src/tune.py`). Tuning uses time-series cross-validation on the
+  **train period only**; the test period isn't loaded.
+  - The train period is cut into 5 contiguous time blocks, each with its own FSA rows
+    generated only from that block.
+  - Four expanding-window folds: train on blocks 0…k−1, validate on block k.
+  - Grid: `max_depth` {2, 3, 4, 6} × `learning_rate` {0.03, 0.1} × `min_child_weight`
+    {1, 5, 20}, with up to 2000 trees and early stopping after 50 rounds without improvement.
+  - The winner has the lowest mean validation RMSE. Its tree count is the mean best
+    iteration across folds.
+  - The test period is scored once, after tuning, by `src/model.py`.
 
 ## Results
 
-Synthetic retrain, time-based hold-out (`models/metrics.json`):
+Synthetic data, time-based hold-out. All numbers come from `models/metrics.json`, and the
+hyperparameters from `configs/tuned_params.yaml`.
 
-| Model | Train R² | Test R², base rows (n=146) | Noise ceiling, base rows | Test R², FSA rows (n=160) | Test MAE, base rows |
-|---|---|---|---|---|---|
-| SHC | 0.994 | **0.495** | 0.538 | 0.947 | 10.0 kcal/kg |
-| Free lime | 0.993 | **0.113** | 0.359 | 0.917 | 0.096 % |
+**Test R² on base rows (n = 146), before and after tuning, against the noise ceiling:**
+
+| Model | Untuned (100 trees, depth 6, lr 0.1) | Tuned | Noise ceiling | Tuned hyperparameters |
+|---|---|---|---|---|
+| SHC | 0.451 | **0.522** | 0.538 | depth 2, lr 0.03, min_child_weight 5, 436 trees |
+| Free lime | 0.174 | **0.232** | 0.359 | depth 3, lr 0.1, min_child_weight 1, 49 trees |
+
+**Tuned models in full:**
+
+| Model | Train R² | Test R², base rows (n=146) | Test R², FSA rows (n=160) | Test MAE, base rows |
+|---|---|---|---|---|
+| SHC | 0.975 (untuned 0.995) | 0.522 | 0.954 | 9.78 kcal/kg (untuned 10.47) |
+| Free lime | 0.966 (untuned 0.993) | 0.232 | 0.931 | 0.088 % (untuned 0.092) |
 
 How to read this:
 
 - **The noise ceiling is the best R² any model could reach** on those rows, given the noise
   injected into the targets: 1 − σ² / var(target). On the base rows, coal quality varies
   little, so most of the target's variance is noise and the ceiling is low.
-- **SHC gets close to its ceiling** (0.495 vs 0.538). **Free lime doesn't** (0.113 vs 0.359).
-- **Train R² of 0.99 against those test scores means the models overfit**: they fit noise in
-  the training rows. The hyperparameters (100 trees, depth 6, learning rate 0.1) are untuned.
+- **Tuning chose shallower trees and, for SHC, a lower learning rate.** The gap between
+  train and test narrowed, and test R² rose for both targets.
+  - **SHC** now reaches 0.522 of a possible 0.538.
+  - **Free lime** is still well short of its ceiling (0.232 vs 0.359), so there's room for a
+    better model there.
+- **CV scores were higher than the test scores** (mean base-row R² of 0.548 for SHC and 0.502
+  for free lime). Two reasons: the validation blocks have their own noise ceilings, and
+  early stopping on the validation fold makes CV slightly optimistic. Only the test numbers
+  above count as the result.
 - **The FSA rows score higher** because they span a wide ash range, so the formula's signal
-  dominates the noise there. The combined test R² (0.960 SHC, 0.934 free lime) is inflated
-  for the same reason, so I don't use it as the headline.
+  dominates the noise there. That's also why we don't headline the combined test R²
+  (0.964 SHC, 0.944 free lime).
+
+**What the SHC model relies on:** SHAP values on the held-out period
+(`reports/shap_summary.json`; bar plots and the free-lime plots are also in `reports/`):
+
+![SHAP beeswarm for the SHC model on the held-out synthetic test period](reports/shap_beeswarm_shc.png)
+
+This is a sanity check against the formula the data came from:
+- **Blend ash and GCV dominate** (mean |SHAP| 33.7 and 23.4 kcal/kg), and their directions
+  match the formula's signs: more ash raises SHC, more GCV lowers it.
+- **Moisture is near zero** (0.27). It doesn't appear in the SHC formula, so the model has
+  correctly learned to ignore it.
+
+## Fuel prices
+
+`configs/config.yaml` sets FSA coal at ₹3,500/t, US coal at ₹9,500/t and petcoke at
+₹13,000/t. These are illustrative defaults. The basis stated for them (also shown in the
+dashboard's optimizer page) is:
+
+| Fuel | Default | Stated basis |
+|---|---|---|
+| FSA coal (grade G11) | ₹3,500/t | Coal India pithead representative ROM price (~₹1,969/t) + average rail logistics and royalties |
+| Imported US coal | ₹9,500/t | Market index averages for US steam coal delivered to Indian ports + local handling |
+| Petcoke | ₹13,000/t | Domestic refinery prices and international indices |
+
+The repository records no specific document, date or URL behind these figures, so treat
+them as rough placeholders and enter current procurement prices for any real use.
 
 ## How to run
 
@@ -96,49 +149,56 @@ python -m venv .venv && source .venv/bin/activate     # Python 3.10+
 pip install -r requirements.txt
 
 python -m src.generate_synthetic_base                 # writes data/processed/*.csv
+python -m src.tune                                    # optional: re-tune on the train period
 python -m src.model --target shc                      # trains, saves models/, updates metrics.json
 python -m src.model --target freelime
+python -m src.explain                                 # SHAP plots into reports/
 python -m pytest -q                                    # 6 tests
 streamlit run dashboard/app.py                         # dashboard
 ```
 
-The generated CSVs are gitignored and rebuilt by the first command. The trained models in
-`models/` are committed.
+The generated CSVs are gitignored and rebuilt by the first command. The trained models,
+`configs/tuned_params.yaml` and the SHAP plots are committed.
 
 ## Project structure
 
 ```
-configs/config.yaml          model hyperparameters, limits, illustrative fuel prices
-src/generate_synthetic_base.py  builds the synthetic datasets and the time split
+configs/config.yaml          default hyperparameters, limits, illustrative fuel prices
+configs/tuned_params.yaml    hyperparameters chosen by src/tune.py
+src/generate_synthetic_base.py  builds the synthetic datasets, time split and CV blocks
 src/synthetic_quality.py     correlated coal-quality generator
 src/synthetic_targets.py     SHC / free-lime formulas, noise levels, noise ceiling
 src/augmentation.py          synthetic three-way FSA blend rows
 src/features.py              feature list, blend-property helper
-src/model.py                 training and evaluation
+src/tune.py                  time-series CV hyperparameter search (train period only)
+src/model.py                 training and evaluation (tuned vs untuned)
+src/explain.py               SHAP plots
 src/optimizer.py             differential-evolution / grid blend optimizer
 dashboard/                   Streamlit app: optimizer, synthetic time series, model performance
+reports/                     SHAP plots and summary
 tests/                       pytest suite
 docs/                        development log from the original project
 ```
 
 ## Stack
 
-Python · pandas · NumPy · XGBoost · scikit-learn · SciPy · Streamlit · Plotly · pytest
+Python · pandas · NumPy · XGBoost · scikit-learn · SciPy · SHAP · Streamlit · Plotly · pytest
 
-## What I learned, and what's open
+## What we learned, and what's open
 
 - **Check what a high score is made of.** An earlier version of this project reported a
   near-perfect SHC score. Its SHC target was built from `real_ratio × 7000`, and `real_ratio`
   was also a model input, so the model was reading the target off a feature. With that
   feature removed, the score collapsed. In this repo, `real_ratio` is not an input and
   doesn't appear in either target formula.
-- **Split by time, and keep augmented rows on their own side of the split.** In the earlier
-  version, augmented training rows reused operating values copied from test days.
+- **Split by time, and keep augmented rows on their own side of every split.** In the earlier
+  version, augmented training rows reused operating values copied from test days. Here the
+  FSA rows are generated per time block, for the test period and for every CV fold.
 - **Open:**
-  - The models overfit and need tuning, or a simpler model.
-  - The targets are synthetic formulas. A version worth deploying would need real
-    lab and DCS measurements and a validation that this demonstrator can't provide.
-  - The fuel prices in `configs/config.yaml` are illustrative defaults.
+  - The free-lime model is still well below its noise ceiling.
+  - The targets are synthetic formulas. A version worth deploying would need real lab and
+    DCS measurements and a validation that this demonstrator can't provide.
+  - The fuel prices are placeholders without dated sources.
 
 ## License
 
