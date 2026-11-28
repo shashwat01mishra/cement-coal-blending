@@ -10,3 +10,4 @@ plotly>=5.0
 matplotlib>=3.8
 seaborn>=0.13
 pytest>=8.0
+shap>=0.44

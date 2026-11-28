@@ -1,0 +1,24 @@
+{
+  "rows": "test period (base + FSA rows)",
+  "n": 306,
+  "shc": {
+    "mean_abs_shap": {
+      "blend_ash": 33.66320037841797,
+      "blend_gcv": 23.446500778198242,
+      "coal_feed_rate_tph": 5.852799892425537,
+      "ph_fan_speed": 2.0734000205993652,
+      "kiln_rpm": 1.8812999725341797,
+      "blend_moisture": 0.2736000120639801
+    }
+  },
+  "freelime": {
+    "mean_abs_shap": {
+      "blend_ash": 0.2971999943256378,
+      "blend_gcv": 0.10220000147819519,
+      "ph_fan_speed": 0.021800000220537186,
+      "kiln_rpm": 0.01730000041425228,
+      "coal_feed_rate_tph": 0.004600000102072954,
+      "blend_moisture": 0.0038999998942017555
+    }
+  }
+}
