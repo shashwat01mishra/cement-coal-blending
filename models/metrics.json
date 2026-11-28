@@ -5,47 +5,117 @@
   "augmented_rows": 800,
   "shc": {
     "train": {
-      "r2": 0.9939413794817054,
-      "mae": 3.91580845105049,
+      "r2": 0.9748343176331699,
+      "mae": 8.57044250511351,
       "n": 1224
     },
     "test_base": {
-      "r2": 0.4953319964256746,
-      "mae": 10.000929610049456,
+      "r2": 0.522247051472999,
+      "mae": 9.779660961761882,
       "n": 146
     },
     "test_fsa_augmented": {
-      "r2": 0.9466852610324431,
-      "mae": 11.528906486455504,
+      "r2": 0.9540267192572656,
+      "mae": 10.354648764137881,
       "n": 160
     },
     "test_overall": {
-      "r2": 0.9603318236943112,
-      "mae": 10.799871767647389,
+      "r2": 0.964436866703605,
+      "mae": 10.080308178690508,
       "n": 306
+    },
+    "hyperparameters": {
+      "max_depth": 2,
+      "learning_rate": 0.03,
+      "min_child_weight": 5,
+      "n_estimators": 436
+    },
+    "hyperparameters_source": "configs/tuned_params.yaml (time-series CV on train period)",
+    "before_tuning": {
+      "train": {
+        "r2": 0.9946308533998752,
+        "mae": 3.7193390339108134,
+        "n": 1224
+      },
+      "test_base": {
+        "r2": 0.45128469613774547,
+        "mae": 10.465325916309453,
+        "n": 146
+      },
+      "test_fsa_augmented": {
+        "r2": 0.9480361801642717,
+        "mae": 10.884179532046202,
+        "n": 160
+      },
+      "test_overall": {
+        "r2": 0.9595252029785475,
+        "mae": 10.684334342838472,
+        "n": 306
+      },
+      "hyperparameters": {
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.1,
+        "min_child_weight": 1
+      }
     },
     "noise_ceiling_r2_test_base": 0.5378832891465253
   },
   "freelime": {
     "train": {
-      "r2": 0.9932610084774662,
-      "mae": 0.030310088011397167,
+      "r2": 0.9662959240461149,
+      "mae": 0.07036255503063171,
       "n": 1224
     },
     "test_base": {
-      "r2": 0.11313009112302397,
-      "mae": 0.09590730574543074,
+      "r2": 0.23219456513710113,
+      "mae": 0.08824121016661324,
       "n": 146
     },
     "test_fsa_augmented": {
-      "r2": 0.9174183463712369,
-      "mae": 0.09627292359830389,
+      "r2": 0.9312973331041754,
+      "mae": 0.08844393492891331,
       "n": 160
     },
     "test_overall": {
-      "r2": 0.9335719270801888,
-      "mae": 0.09609847847895918,
+      "r2": 0.9436981918872989,
+      "mae": 0.0883472100423257,
       "n": 306
+    },
+    "hyperparameters": {
+      "max_depth": 3,
+      "learning_rate": 0.1,
+      "min_child_weight": 1,
+      "n_estimators": 49
+    },
+    "hyperparameters_source": "configs/tuned_params.yaml (time-series CV on train period)",
+    "before_tuning": {
+      "train": {
+        "r2": 0.9927581205249791,
+        "mae": 0.030872420065741868,
+        "n": 1224
+      },
+      "test_base": {
+        "r2": 0.17359223402617208,
+        "mae": 0.09197007419647885,
+        "n": 146
+      },
+      "test_fsa_augmented": {
+        "r2": 0.9235877755263031,
+        "mae": 0.09189958370912452,
+        "n": 160
+      },
+      "test_overall": {
+        "r2": 0.9383340528647375,
+        "mae": 0.09193321642531319,
+        "n": 306
+      },
+      "hyperparameters": {
+        "n_estimators": 100,
+        "max_depth": 6,
+        "learning_rate": 0.1,
+        "min_child_weight": 1
+      }
     },
     "noise_ceiling_r2_test_base": 0.35871116631783795
   }
