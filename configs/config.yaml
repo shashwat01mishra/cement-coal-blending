@@ -1,0 +1,23 @@
+# Coal blend optimizer configuration
+
+model:
+  n_estimators: 100
+  max_depth: 6
+  learning_rate: 0.1
+  test_size: 0.2
+  random_state: 42
+
+operational_limits:
+  free_lime_max: 2.0
+  shc_max: 850
+
+blend_constraints:
+  fsa_min: 0.0
+  fsa_max: 1.0
+
+fuel_prices:
+  # Prices in ₹/ton (Rupees per ton)
+  fsa: 3500.0
+  us: 9500.0
+  petcoke: 13000.0
+
