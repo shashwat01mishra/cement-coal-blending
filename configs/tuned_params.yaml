@@ -1,0 +1,97 @@
+method: expanding-window time-series CV over train-period blocks; early stopping per
+  fold
+grid:
+  max_depth:
+  - 2
+  - 3
+  - 4
+  - 6
+  learning_rate:
+  - 0.03
+  - 0.1
+  min_child_weight:
+  - 1
+  - 5
+  - 20
+max_trees: 2000
+early_stopping_rounds: 50
+shc:
+  params:
+    max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 5
+    n_estimators: 436
+  cv_rmse: 13.548556010467244
+  cv_r2_base: 0.5480415268445261
+  default_params_cv_rmse_with_early_stopping: 14.651675124834608
+  top5:
+  - max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 5
+    cv_rmse: 13.548556010467244
+    cv_r2_base: 0.5480415268445261
+    n_estimators: 436
+  - max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 1
+    cv_rmse: 13.5652243726772
+    cv_r2_base: 0.5439885468350828
+    n_estimators: 441
+  - max_depth: 2
+    learning_rate: 0.1
+    min_child_weight: 5
+    cv_rmse: 13.613910723937803
+    cv_r2_base: 0.5427462310110732
+    n_estimators: 136
+  - max_depth: 2
+    learning_rate: 0.1
+    min_child_weight: 1
+    cv_rmse: 13.635506706456013
+    cv_r2_base: 0.5408486750239767
+    n_estimators: 140
+  - max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 20
+    cv_rmse: 13.710784244675235
+    cv_r2_base: 0.5432508104581929
+    n_estimators: 444
+freelime:
+  params:
+    max_depth: 3
+    learning_rate: 0.1
+    min_child_weight: 1
+    n_estimators: 49
+  cv_rmse: 0.10861353386107762
+  cv_r2_base: 0.5018788087495849
+  default_params_cv_rmse_with_early_stopping: 0.11323353245087919
+  top5:
+  - max_depth: 3
+    learning_rate: 0.1
+    min_child_weight: 1
+    cv_rmse: 0.10861353386107762
+    cv_r2_base: 0.5018788087495849
+    n_estimators: 49
+  - max_depth: 2
+    learning_rate: 0.1
+    min_child_weight: 1
+    cv_rmse: 0.10862648419028785
+    cv_r2_base: 0.49394831542859263
+    n_estimators: 64
+  - max_depth: 3
+    learning_rate: 0.03
+    min_child_weight: 5
+    cv_rmse: 0.10863552682145208
+    cv_r2_base: 0.4995942918095478
+    n_estimators: 188
+  - max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 1
+    cv_rmse: 0.10864244732026053
+    cv_r2_base: 0.4989318222143791
+    n_estimators: 257
+  - max_depth: 2
+    learning_rate: 0.03
+    min_child_weight: 5
+    cv_rmse: 0.10865816418021221
+    cv_r2_base: 0.49880013224249153
+    n_estimators: 250

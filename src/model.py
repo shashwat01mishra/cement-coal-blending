@@ -19,6 +19,19 @@ from src.features import build_feature_matrix
 from src.synthetic_targets import noise_ceiling_r2
 
 
+def load_tuned_params(target: str) -> dict[str, Any] | None:
+    """Hyperparameters chosen by src/tune.py for `target` ('shc' or 'freelime'), if tuned."""
+    import yaml
+    path = PROJECT_ROOT / "configs" / "tuned_params.yaml"
+    if not path.exists():
+        return None
+    return (yaml.safe_load(path.read_text()) or {}).get(target, {}).get("params")
+
+
+def build_tuned_model(params: dict[str, Any], random_state: int) -> BaseEstimator:
+    return XGBRegressor(random_state=random_state, n_jobs=-1, **params)
+
+
 def build_model(config: dict[str, Any]) -> BaseEstimator:
     """Instantiate an XGBoost regressor from config model params.
 
@@ -134,23 +147,42 @@ def run_training_cli():
     print(f"Training XGBoost model for target: {args.target}")
     print(f"Train rows: {len(df_train)}, test rows: {len(df_test)} (held-out time period)")
 
-    model = train_model(build_model(config), df_train[feature_cols], df_train[target_col])
-    train_preds = predict(model, df_train[feature_cols])
-    test_preds = predict(model, df_test[feature_cols])
-
     is_base = df_test["_augmented"] == False  # noqa: E712
     y_test = df_test[target_col]
-    scores = {
-        "train": _scores(df_train[target_col], train_preds),
-        "test_base": _scores(y_test[is_base], test_preds[is_base]),
-        "test_fsa_augmented": _scores(y_test[~is_base], test_preds[~is_base]),
-        "test_overall": _scores(y_test, test_preds),
-        "noise_ceiling_r2_test_base": noise_ceiling_r2(y_test[is_base], target_col),
-    }
 
-    print(f"\nModel performance for {args.target}:")
+    def fit_and_score(estimator):
+        fitted = train_model(estimator, df_train[feature_cols], df_train[target_col])
+        tr_pred, te_pred = predict(fitted, df_train[feature_cols]), predict(fitted, df_test[feature_cols])
+        return fitted, {
+            "train": _scores(df_train[target_col], tr_pred),
+            "test_base": _scores(y_test[is_base], te_pred[is_base]),
+            "test_fsa_augmented": _scores(y_test[~is_base], te_pred[~is_base]),
+            "test_overall": _scores(y_test, te_pred),
+        }
+
+    m = config.get("model", {})
+    default_params = {"n_estimators": m.get("n_estimators", 100), "max_depth": m.get("max_depth", 6),
+                      "learning_rate": m.get("learning_rate", 0.1), "min_child_weight": 1}
+    default_model, default_scores = fit_and_score(build_model(config))
+    default_scores["hyperparameters"] = default_params
+
+    tuned_params = load_tuned_params(args.target)
+    if tuned_params:
+        model, scores = fit_and_score(build_tuned_model(tuned_params, m.get("random_state", 42)))
+        scores["hyperparameters"] = tuned_params
+        scores["hyperparameters_source"] = "configs/tuned_params.yaml (time-series CV on train period)"
+        scores["before_tuning"] = default_scores
+    else:
+        model, scores = default_model, default_scores
+        scores["hyperparameters_source"] = "configs/config.yaml defaults (untuned)"
+    scores["noise_ceiling_r2_test_base"] = noise_ceiling_r2(y_test[is_base], target_col)
+
+    print(f"\nModel performance for {args.target} ({scores['hyperparameters_source']}):")
     for k in ["train", "test_base", "test_fsa_augmented", "test_overall"]:
-        print(f"  {k:20s} R^2 {scores[k]['r2']:.4f} | MAE {scores[k]['mae']:.4f} | n={scores[k]['n']}")
+        line = f"  {k:20s} R^2 {scores[k]['r2']:.4f} | MAE {scores[k]['mae']:.4f} | n={scores[k]['n']}"
+        if tuned_params:
+            line += f"   (untuned: R^2 {default_scores[k]['r2']:.4f})"
+        print(line)
     print(f"  noise ceiling (test_base) R^2 {scores['noise_ceiling_r2_test_base']:.4f}")
 
     model_name = "xgboost_heat.pkl" if args.target == "shc" else "xgboost_freelime.pkl"
