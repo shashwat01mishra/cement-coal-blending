@@ -1,0 +1,52 @@
+{
+  "data": "synthetic (src/generate_synthetic_base.py)",
+  "split": "time-based hold-out: last 20% of synthetic days, plus FSA rows generated only from that period",
+  "base_days": 730,
+  "augmented_rows": 800,
+  "shc": {
+    "train": {
+      "r2": 0.9939413794817054,
+      "mae": 3.91580845105049,
+      "n": 1224
+    },
+    "test_base": {
+      "r2": 0.4953319964256746,
+      "mae": 10.000929610049456,
+      "n": 146
+    },
+    "test_fsa_augmented": {
+      "r2": 0.9466852610324431,
+      "mae": 11.528906486455504,
+      "n": 160
+    },
+    "test_overall": {
+      "r2": 0.9603318236943112,
+      "mae": 10.799871767647389,
+      "n": 306
+    },
+    "noise_ceiling_r2_test_base": 0.5378832891465253
+  },
+  "freelime": {
+    "train": {
+      "r2": 0.9932610084774662,
+      "mae": 0.030310088011397167,
+      "n": 1224
+    },
+    "test_base": {
+      "r2": 0.11313009112302397,
+      "mae": 0.09590730574543074,
+      "n": 146
+    },
+    "test_fsa_augmented": {
+      "r2": 0.9174183463712369,
+      "mae": 0.09627292359830389,
+      "n": 160
+    },
+    "test_overall": {
+      "r2": 0.9335719270801888,
+      "mae": 0.09609847847895918,
+      "n": 306
+    },
+    "noise_ceiling_r2_test_base": 0.35871116631783795
+  }
+}
